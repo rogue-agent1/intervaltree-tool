@@ -1,28 +1,68 @@
 #!/usr/bin/env python3
-"""Interval tree with overlap queries. Input: 'lo hi' per line."""
-import sys
+"""interval_tree — Augmented BST for interval overlap queries. Zero deps."""
+
 class Node:
-    def __init__(self,lo,hi): self.lo,self.hi,self.mx,self.l,self.r=lo,hi,hi,None,None
-def insert(root,lo,hi):
-    if not root: return Node(lo,hi)
-    if lo<root.lo: root.l=insert(root.l,lo,hi)
-    else: root.r=insert(root.r,lo,hi)
-    root.mx=max(root.mx,hi)
-    return root
-def overlap(root,lo,hi):
-    if not root: return []
-    res=[]
-    if root.lo<=hi and lo<=root.hi: res.append((root.lo,root.hi))
-    if root.l and root.l.mx>=lo: res+=overlap(root.l,lo,hi)
-    if root.r and root.lo<=hi: res+=overlap(root.r,lo,hi)
-    return res
-root=None
-intervals=[]
-for line in sys.stdin:
-    p=line.split()
-    if len(p)>=2: lo,hi=int(p[0]),int(p[1]); root=insert(root,lo,hi); intervals.append((lo,hi))
-q_lo=int(sys.argv[1]) if len(sys.argv)>1 else intervals[0][0]
-q_hi=int(sys.argv[2]) if len(sys.argv)>2 else intervals[0][1]
-res=overlap(root,q_lo,q_hi)
-print(f"Query [{q_lo},{q_hi}] overlaps {len(res)} interval(s):")
-for lo,hi in res: print(f"  [{lo},{hi}]")
+    __slots__ = ('lo', 'hi', 'max_hi', 'left', 'right')
+    def __init__(self, lo, hi):
+        self.lo, self.hi = lo, hi
+        self.max_hi = hi
+        self.left = self.right = None
+
+class IntervalTree:
+    def __init__(self):
+        self.root = None
+        self.size = 0
+
+    def insert(self, lo, hi):
+        self.root = self._insert(self.root, lo, hi)
+        self.size += 1
+
+    def _insert(self, node, lo, hi):
+        if not node:
+            return Node(lo, hi)
+        if lo < node.lo:
+            node.left = self._insert(node.left, lo, hi)
+        else:
+            node.right = self._insert(node.right, lo, hi)
+        node.max_hi = max(node.max_hi, hi)
+        return node
+
+    def query(self, lo, hi):
+        results = []
+        self._query(self.root, lo, hi, results)
+        return results
+
+    def _query(self, node, lo, hi, results):
+        if not node:
+            return
+        if node.lo <= hi and lo <= node.hi:
+            results.append((node.lo, node.hi))
+        if node.left and node.left.max_hi >= lo:
+            self._query(node.left, lo, hi, results)
+        if node.right and node.right.max_hi >= lo and node.lo <= hi:
+            self._query(node.right, lo, hi, results)
+
+    def all_intervals(self):
+        result = []
+        def inorder(node):
+            if not node: return
+            inorder(node.left)
+            result.append((node.lo, node.hi))
+            inorder(node.right)
+        inorder(self.root)
+        return result
+
+def main():
+    tree = IntervalTree()
+    intervals = [(15,20),(10,30),(17,19),(5,20),(12,15),(30,40)]
+    for lo, hi in intervals:
+        tree.insert(lo, hi)
+    print(f"Interval tree ({tree.size} intervals):")
+    for lo, hi in tree.all_intervals():
+        print(f"  [{lo}, {hi}]")
+    for qlo, qhi in [(14,16),(21,23),(35,45)]:
+        hits = tree.query(qlo, qhi)
+        print(f"\nOverlap [{qlo},{qhi}]: {hits}")
+
+if __name__ == "__main__":
+    main()
